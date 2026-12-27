@@ -1,0 +1,667 @@
+{
+  "name": "Social Media AI Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "dior-perfume-agent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "6ee973b4-83a3-463d-b389-25482ad18b34",
+      "name": "Meta Verify",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        96
+      ],
+      "webhookId": "5e9976e1-0317-45c1-915f-41394e1cdd21"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.query['hub.verify_token'] }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "perfume_verify_2026"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6e44e6c3-e52b-4b27-b6fa-8bfcceceaec8",
+      "name": "Token Matches",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {}
+      },
+      "id": "b9227c84-c168-45bf-b516-2eef65180358",
+      "name": "Return Challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "80dbf7df-3f59-4b0e-a42d-f49d6a00229c",
+      "name": "Reject Verify",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        448,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dior-perfume-agent",
+        "options": {}
+      },
+      "id": "a715f451-6343-41cf-8c2a-6c856ee5ce6e",
+      "name": "Meta Messages",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        528
+      ],
+      "webhookId": "a34569ee-012e-4096-b1f2-f21f7faadd20"
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of $input.all()) {\n  const body = item.json.body || {};\n  for (const entry of body.entry || []) {\n    for (const ev of entry.messaging || []) {\n      if (ev.message && ev.message.is_echo) continue;\n      const text = (ev.message && ev.message.quick_reply && ev.message.quick_reply.payload)\n        || (ev.message && ev.message.text)\n        || (ev.postback && (ev.postback.payload || ev.postback.title))\n        || (ev.referral ? 'I want to buy this' : '');\n      if (!ev.sender || !text) continue;\n      out.push({ json: { senderId: ev.sender.id, text: text, channel: body.object === 'instagram' ? 'instagram' : 'messenger' } });\n    }\n  }\n}\nreturn out;"
+      },
+      "id": "79aab9a6-d079-4be1-8121-7344c7f33a74",
+      "name": "Extract Messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "catalog",
+              "name": "catalog",
+              "type": "string",
+              "value": "[{\"name\":\"Sauvage\",\"price\":5000},{\"name\":\"Miss Dior\",\"price\":6000},{\"name\":\"J'adore\",\"price\":100000}]"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "0758351f-a0ce-4990-8879-95c773030497",
+      "name": "Store Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are the sales agent of a Dior perfume store on Messenger and Instagram. Catalog with prices in INR: {{ $json.catalog }}. Reply short and friendly in the customer's language.\n\nFlow: 1) Thank them for checking out the store and ask if they want to select something. 2) On yes, set show_products true. 3) After a selection, name the product and ask if that is enough or they want to add more. 4) Ask quantity for each product. 5) Ask name, phone and full address. They may edit the address before confirming. 6) Ask payment method (COD or UPI). Never claim a payment was received. 7) Show the order summary with prices and ask them to confirm.\n\nSet order_confirmed true only in the one reply where the customer confirms the summary; otherwise false. A price of 0 means not set: say the team will share it and never confirm that order. Never invent products, prices or discounts.\n\nInvoice: after an order is confirmed, the system automatically sends a PDF invoice link in this chat. Never say you cannot send a PDF. In the confirmation reply, say the invoice link will follow shortly. If the customer asks for it later, say it is sent automatically after confirmation, and if it has not arrived the team will check. Do not set order_confirmed true again just because they ask for the invoice."
+        }
+      },
+      "id": "27427ecf-f257-4e43-bdb3-ebc58735ab9f",
+      "name": "Sales Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        736,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5"
+        },
+        "options": {}
+      },
+      "id": "354e06e1-9b7b-48fc-aa31-d71c28c9c273",
+      "name": "Claude Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        672,
+        752
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Store Config').item.json.senderId }}",
+        "contextWindowLength": 20
+      },
+      "id": "cff5af78-91c3-49f5-bf61-3777cdf794af",
+      "name": "Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        800,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"reply\": \"Hello\", \"show_products\": false, \"order_confirmed\": false, \"items\": [{ \"name\": \"Sauvage\", \"qty\": 1 }], \"customer_name\": \"\", \"phone\": \"\", \"address\": \"\", \"payment_method\": \"\" }"
+      },
+      "id": "d6445e1e-f97f-48dc-90da-4965895afbda",
+      "name": "Reply Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        928,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/me/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ recipient: { id: $('Store Config').item.json.senderId }, message: Object.assign({ text: $json.output.reply }, $json.output.show_products ? { quick_replies: JSON.parse($('Store Config').item.json.catalog).slice(0, 13).map(p => ({ content_type: 'text', title: p.name.slice(0, 20), payload: p.name })) } : {}) }) }}",
+        "options": {}
+      },
+      "id": "84652d55-b058-4997-90e7-85205247773a",
+      "name": "Send Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1136,
+        432
+      ],
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "6PthvhbrZUvOYx8r",
+          "name": "Custom Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.output.order_confirmed }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "aefb44c3-6e3a-432f-8adb-551c9b23b452",
+      "name": "Order Confirmed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1136,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const o = $json.output;\nconst cfg = $('Store Config').item.json;\nconst catalog = JSON.parse(cfg.catalog);\nconst esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nlet total = 0;\nlet rows = '';\nconst names = [];\nlet valid = (o.items || []).length > 0 && !!o.address;\nfor (const it of o.items || []) {\n  const p = catalog.find(c => c.name.toLowerCase() === String(it.name).toLowerCase());\n  const qty = Number(it.qty);\n  if (!p || !(p.price > 0) || !Number.isInteger(qty) || qty < 1) { valid = false; continue; }\n  const line = p.price * qty;\n  total += line;\n  names.push(p.name + ' x ' + qty);\n  rows += '<tr><td>' + esc(p.name) + '</td><td>' + qty + '</td><td>' + p.price + '</td><td>' + line + '</td></tr>';\n}\nconst orderId = 'ORD-' + Date.now();\nconst css = 'body{margin:0;font-family:Arial,sans-serif;color:#17151C}.top{background:#17151C;color:#fff;padding:28px;border-radius:14px}.k{color:#D9F66F;font-size:11px;letter-spacing:2px;font-weight:bold}h1{font-size:44px;line-height:1;margin:12px 0;color:#FF6FAE}.bar{height:8px;background:#8B5CF6;margin:14px 0;border-radius:4px}.box{border:2px solid #8B5CF6;border-radius:12px;padding:14px;margin:14px 0;line-height:1.6}table{width:100%;border-collapse:collapse}th{background:#8B5CF6;color:#fff;text-align:left;padding:10px}td{padding:10px;border-bottom:1px solid #ddd}.total{background:#D9F66F;border-radius:12px;padding:14px;font-size:22px;font-weight:bold;text-align:right;margin-top:14px}';\nconst html = '<html><head><meta charset=\"utf-8\"><style>' + css + '</style></head><body><div class=\"top\"><div class=\"k\">DIOR PERFUME STORE • TAX INVOICE</div><h1>VIBE<br>IN A BOTTLE.</h1><div>Your next scent obsession</div></div><div class=\"bar\"></div><div class=\"box\"><b>Order:</b> ' + orderId + '<br><b>Name:</b> ' + esc(o.customer_name) + '<br><b>Phone:</b> ' + esc(o.phone) + '<br><b>Address:</b> ' + esc(o.address) + '</div><table><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>' + rows + '</table><div class=\"total\">Total: INR ' + total + '</div><p><b>Payment:</b> ' + esc(o.payment_method) + '</p><p style=\"text-align:center;color:#8B5CF6;font-weight:bold\">Smell like the main character.</p></body></html>';\nreturn { json: { valid: valid, orderId: orderId, senderId: cfg.senderId, channel: cfg.channel, customer: o.customer_name, phone: o.phone, address: o.address, payment: o.payment_method, items: names.join(', '), total: total, html: html } };"
+      },
+      "id": "f94f14dd-aa7e-4964-8897-375df8444c8e",
+      "name": "Build Invoice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8a705fef-0dcc-439a-b775-3fdfb36729f4",
+      "name": "Valid Orders Only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1584,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a",
+              "name": "Order ID",
+              "type": "string",
+              "value": "={{ $json.orderId }}"
+            },
+            {
+              "id": "b",
+              "name": "Channel",
+              "type": "string",
+              "value": "={{ $json.channel }}"
+            },
+            {
+              "id": "c",
+              "name": "Customer",
+              "type": "string",
+              "value": "={{ $json.customer }}"
+            },
+            {
+              "id": "d",
+              "name": "Phone",
+              "type": "string",
+              "value": "={{ $json.phone }}"
+            },
+            {
+              "id": "e",
+              "name": "Address",
+              "type": "string",
+              "value": "={{ $json.address }}"
+            },
+            {
+              "id": "f",
+              "name": "Items",
+              "type": "string",
+              "value": "={{ $json.items }}"
+            },
+            {
+              "id": "g",
+              "name": "Total",
+              "type": "number",
+              "value": "={{ $json.total }}"
+            },
+            {
+              "id": "h",
+              "name": "Payment",
+              "type": "string",
+              "value": "={{ $json.payment }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "917469f1-5f56-4865-80cc-e5b7d0dffc83",
+      "name": "Order Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1808,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "https://docs.google.com/spreadsheets/d/1j6n6rFUvpGoTGo55kpv1bB3aYIaVROjMSrye-pbayvI/edit?gid=0#gid=0"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "de2ac8b8-e235-4cc5-9067-87b7d3843460",
+      "name": "Save Order",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2032,
+        624
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "h9skhTs0oy7JK9P8",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "apiKey",
+        "operation": "URL/HTML to PDF",
+        "convertType": "htmlToPDF",
+        "html": "={{ $('Build Invoice').item.json.html }}",
+        "advancedOptions": {
+          "margins": "15mm",
+          "expiration": 1440,
+          "paperSize": "a4"
+        }
+      },
+      "id": "dc3cec67-da34-45a7-8dd3-35be02d3fe2e",
+      "name": "Invoice PDF",
+      "type": "n8n-nodes-pdfco.PDFco Api",
+      "typeVersion": 1.1,
+      "position": [
+        2256,
+        624
+      ],
+      "credentials": {
+        "pdfcoApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/me/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ recipient: { id: $('Build Invoice').item.json.senderId }, message: $('Build Invoice').item.json.channel === 'messenger' ? { attachment: { type: 'file', payload: { url: $json.url, is_reusable: false } } } : { text: 'Order ' + $('Build Invoice').item.json.orderId + ' confirmed. Invoice PDF: ' + $json.url } }) }}",
+        "options": {}
+      },
+      "id": "6406c304-77af-4c36-aff0-8ca41bed1520",
+      "name": "Send Invoice Link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2480,
+        624
+      ],
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "6PthvhbrZUvOYx8r",
+          "name": "Custom Auth account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Meta Verify": {
+      "main": [
+        [
+          {
+            "node": "Token Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token Matches": {
+      "main": [
+        [
+          {
+            "node": "Return Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject Verify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta Messages": {
+      "main": [
+        [
+          {
+            "node": "Extract Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Messages": {
+      "main": [
+        [
+          {
+            "node": "Store Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Config": {
+      "main": [
+        [
+          {
+            "node": "Sales Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sales Agent": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Order Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Sales Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Sales Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Sales Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Confirmed": {
+      "main": [
+        [
+          {
+            "node": "Build Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Invoice": {
+      "main": [
+        [
+          {
+            "node": "Valid Orders Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Orders Only": {
+      "main": [
+        [
+          {
+            "node": "Order Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Row": {
+      "main": [
+        [
+          {
+            "node": "Save Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Order": {
+      "main": [
+        [
+          {
+            "node": "Invoice PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoice PDF": {
+      "main": [
+        [
+          {
+            "node": "Send Invoice Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timeSavedPerExecution": 4
+  },
+  "versionId": "a2dc28e4-cb1b-45a2-add4-469f673b908d",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "363ab4a7beb9a507a38102df40446048fee5c6dea27bc0396b6492488d528c2b"
+  },
+  "nodeGroups": [],
+  "id": "zUVztTU0AvWetYOt",
+  "tags": []
+}
